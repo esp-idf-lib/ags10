@@ -5,6 +5,7 @@ eil_check_idf_has_esp_drivers()
 idf_component_register(
     SRCS ags10.c
     INCLUDE_DIRS "include"
-    REQUIRES i2cdev log )
+    REQUIRES i2cdev log
+)
 
 include(eil_ci)

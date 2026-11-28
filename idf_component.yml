@@ -2,7 +2,9 @@
 version: 0.5.3
 description: "ESP-IDF driver for AGS10 TVOC sensor"
 license: MIT
-dependencies: {}
+dependencies:
+  esp-idf-lib/i2cdev:
+    version: "*"
 maintainers:
   - xyzroe <i@xyzroe.cc>
 url: https://github.com/esp-idf-lib/core
