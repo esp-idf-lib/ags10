@@ -1,5 +1,5 @@
 ags10: Driver for the AGS10 TVOC sensor
-======================================
+=======================================
 
 ESP-IDF driver for the AGS10 total volatile organic compounds (TVOC) sensor.
 
