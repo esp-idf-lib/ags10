@@ -17,7 +17,8 @@ Features
   or with the factory value.
 * Firmware version of the sensor.
 * Persistent I2C address change.
-* CRC8 (polynomial ``0x31``, init ``0xFF``) on the commands sent to the sensor.
+* CRC8 (polynomial ``0x31``, init ``0xFF``) on the frames the driver writes:
+  the zero-point value and the address change.
 * Thread-safe access through the ``i2cdev`` mutex.
 
 Hardware
