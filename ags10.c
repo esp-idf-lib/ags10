@@ -71,9 +71,7 @@ esp_err_t ags10_init_desc(i2c_dev_t *dev, i2c_port_t port, uint8_t addr, gpio_nu
     dev->addr = addr;
     dev->cfg.sda_io_num = sda_gpio;
     dev->cfg.scl_io_num = scl_gpio;
-#if HELPER_TARGET_IS_ESP32
     dev->cfg.master.clk_speed = I2C_FREQ_HZ;
-#endif
 
     return i2c_dev_create_mutex(dev);
 }
@@ -122,7 +120,8 @@ esp_err_t ags10_read_resistance(i2c_dev_t *dev, uint32_t *resistance)
         return ESP_FAIL;
     }
 
-    *resistance = (buf[0] << 24) | (buf[1] << 16) | (buf[2] << 8) | buf[3];
+    *resistance = ((uint32_t)buf[0] << 24) | ((uint32_t)buf[1] << 16) |
+                  ((uint32_t)buf[2] << 8) | (uint32_t)buf[3];
     return ESP_OK;
 }
 

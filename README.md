@@ -1,29 +1,39 @@
 # esp-idf-lib/ags10
 
-[![Build examples](https://github.com/esp-idf-lib/ags10/actions/workflows//build.yml/badge.svg)](https://github.com/esp-idf-lib/ags10/actions/workflows//build.yml)
-[![Build docs](https://github.com/esp-idf-lib/ags10/actions/workflows//build-docs.yml/badge.svg)](https://github.com/esp-idf-lib/ags10/actions/workflows//build-docs.yml)
-[![Validation](https://github.com/esp-idf-lib/ags10/actions/workflows//validate-component.yml/badge.svg)](https://github.com/esp-idf-lib/ags10/actions/workflows//validate-component.yml)
+[![Build examples](https://github.com/esp-idf-lib/ags10/actions/workflows/build.yml/badge.svg)](https://github.com/esp-idf-lib/ags10/actions/workflows/build.yml)
+[![Build docs](https://github.com/esp-idf-lib/ags10/actions/workflows/build-docs.yml/badge.svg)](https://github.com/esp-idf-lib/ags10/actions/workflows/build-docs.yml)
+[![Validation](https://github.com/esp-idf-lib/ags10/actions/workflows/validate-component.yml/badge.svg)](https://github.com/esp-idf-lib/ags10/actions/workflows/validate-component.yml)
 
-ESP-IDF driver for AGS10 Total Volatile Organic Compounds (TVOC) sensor.
+ESP-IDF driver for the AGS10 total volatile organic compounds (TVOC) sensor.
 
 * [Documentation](https://esp-idf-lib.github.io/ags10/)
 * [Repository](https://github.com/esp-idf-lib/ags10)
+* [Issues](https://github.com/esp-idf-lib/ags10/issues)
+* [Discussions and questions](https://esp-idf-lib/core/discussions)
+* [Component page at the ESP Component Registry](https://components.espressif.com/components/esp-idf-lib/ags10)
+
+The AGS10 is a small metal-oxide gas sensor with a digital interface: it
+measures the total concentration of volatile organic compounds and reports it
+in parts per billion, together with the raw resistance of the sensing element.
+It needs no calibration to start, only a short warm-up.
 
 ## Features
 
-- Read TVOC values in parts per billion (ppb)
-- Read raw gas resistance values
-- Configurable zero-point calibration
-- Factory reset calibration
-- I2C address configuration
-- Thread-safe operations
-- Support for multiple ESP32 targets
+- TVOC in parts per billion, 24 bit.
+- Raw gas resistance, 32 bit, for diagnostics of the sensing element.
+- Zero-point calibration: overwrite the zero point with the current resistance
+  or with the factory value.
+- Firmware version of the sensor.
+- Persistent I2C address change.
+- CRC8 (polynomial `0x31`, init `0xFF`) on the frames the driver writes: the
+  zero-point value and the address change.
+- Thread-safe access through the `i2cdev` mutex.
 
 ## Supported Targets
 
 - ESP32
 - ESP32-C2
-- ESP32-C3  
+- ESP32-C3
 - ESP32-C5
 - ESP32-C6
 - ESP32-H2
@@ -31,144 +41,136 @@ ESP-IDF driver for AGS10 Total Volatile Organic Compounds (TVOC) sensor.
 - ESP32-S2
 - ESP32-S3
 
-## Installation
-
-Add this component to your project using the ESP-IDF Component Manager:
-
-```bash
-idf.py add-dependency "esp-idf-lib/ags10"
-```
-
-## Usage
-
-### Basic Usage
-
-```c
-#include <i2cdev.h>
-#include <ags10.h>
-
-// Initialize I2C
-ESP_ERROR_CHECK(i2cdev_init());
-
-// Initialize device descriptor
-i2c_dev_t dev;
-ESP_ERROR_CHECK(ags10_init_desc(&dev, I2C_NUM_0, AGS10_I2CADDR_DEFAULT, 
-                                GPIO_NUM_21, GPIO_NUM_22));
-
-// Read TVOC value
-uint32_t tvoc;
-esp_err_t err = ags10_read_tvoc(&dev, &tvoc);
-if (err == ESP_OK) {
-    printf("TVOC: %lu ppb\n", tvoc);
-}
-
-// Clean up
-ags10_free_desc(&dev);
-```
-
-### Advanced Usage with Calibration
-
-```c
-// Read firmware version
-uint8_t version;
-ags10_read_version(&dev, &version);
-
-// Read raw resistance
-uint32_t resistance;
-ags10_read_resistance(&dev, &resistance);
-
-// Calibrate with current resistance (in clean air)
-ags10_set_zero_point_with_current_resistance(&dev);
-
-// Reset to factory calibration
-ags10_set_zero_point_with_factory_defaults(&dev);
-
-// Change I2C address (persistent)
-ags10_set_i2c_address(&dev, 0x1B);
-```
-
 ## Hardware Connection
 
-| AGS10 Pin | ESP32 Pin | Description |
-|-----------|-----------|-------------|
-| VCC       | 3.3V      | Power supply |
-| GND       | GND       | Ground |
-| SDA       | GPIO21    | I2C Data (configurable) |
-| SCL       | GPIO22    | I2C Clock (configurable) |
+| AGS10 pin | ESP32 pin | Description |
+| --- | --- | --- |
+| `VCC` | 3.3 V | power supply |
+| `GND` | GND | ground |
+| `SDA` | GPIO21 | I2C data, configurable |
+| `SCL` | GPIO22 | I2C clock, configurable |
+
+The sensor runs its I2C bus at 20 kHz, well below the 100 kHz the driver would
+otherwise use. Only the standard two pull-up resistors are needed; the sensor
+has no other pins to connect.
 
 ## Configuration
 
-The driver uses these default settings:
-- I2C Address: `0x1A` (configurable via `ags10_set_i2c_address()`)
-- I2C Frequency: 20 kHz (fixed for AGS10 compatibility)
+- I2C address: `AGS10_I2CADDR_DEFAULT` (`0x1A`), changeable with
+  `ags10_set_i2c_address()`.
+- I2C frequency: `I2C_FREQ_HZ` (`20 kHz`), fixed by the sensor.
+- The address change survives a power cycle, so a board that has been
+  re-addressed needs the new address in `ags10_init_desc()` afterwards.
+
+## Usage
+
+```c
+#include <stdio.h>
+#include <inttypes.h>
+
+#include <i2cdev.h>
+#include <ags10.h>
+
+ESP_ERROR_CHECK(i2cdev_init());
+
+i2c_dev_t dev;
+ESP_ERROR_CHECK(ags10_init_desc(&dev, I2C_NUM_0, AGS10_I2CADDR_DEFAULT,
+                                GPIO_NUM_21, GPIO_NUM_22));
+
+uint32_t tvoc;
+esp_err_t err = ags10_read_tvoc(&dev, &tvoc);
+if (err == ESP_OK)
+{
+    printf("TVOC: %" PRIu32 " ppb\n", tvoc);
+}
+
+ags10_free_desc(&dev);
+i2cdev_done();
+```
+
+`ags10_init_desc()` creates the device mutex; the bus itself is created by
+`i2cdev` on the first transfer. A TVOC or resistance read takes up to about
+1.5 s while the sensor integrates; the version register answers in tens of
+milliseconds.
 
 ## API Reference
 
-### Initialization Functions
+Initialisation:
 
-- `ags10_init_desc()` - Initialize device descriptor
-- `ags10_free_desc()` - Free device descriptor
+- `ags10_init_desc()` — initialise the descriptor for a port, address and pins.
+- `ags10_free_desc()` — delete the mutex.
 
-### Reading Functions
+Reading:
 
-- `ags10_read_tvoc()` - Read TVOC value in ppb
-- `ags10_read_version()` - Read firmware version
-- `ags10_read_resistance()` - Read raw gas resistance
+- `ags10_read_tvoc()` — TVOC in ppb.
+- `ags10_read_version()` — firmware version of the sensor.
+- `ags10_read_resistance()` — raw gas resistance.
 
-### Calibration Functions
+Calibration:
 
-- `ags10_set_zero_point_with_factory_defaults()` - Reset to factory calibration
-- `ags10_set_zero_point_with_current_resistance()` - Calibrate with current environment
-- `ags10_set_zero_point_with()` - Set specific calibration value
+- `ags10_set_zero_point_with_factory_defaults()` — restore the factory zero
+  point (`0xFFFF`).
+- `ags10_set_zero_point_with_current_resistance()` — take the current
+  resistance as the zero point (`0x0000`), run it in clean air.
+- `ags10_set_zero_point_with()` — write an explicit 16-bit zero point.
 
-### Configuration Functions
+Configuration:
 
-- `ags10_set_i2c_address()` - Change I2C address (persistent)
+- `ags10_set_i2c_address()` — change the address, effective immediately and
+  after a power cycle.
 
 ## Examples
 
-- **example1**: Basic TVOC reading
-- **example2**: Advanced usage with calibration features
+- `example1` — read TVOC in a loop.
+- `example2` — read TVOC and resistance, show the version, then run both
+  calibrations on its own: the zero-point calibration after a few seconds and
+  the factory reset after the tenth reading.
+
+Both examples take SDA and SCL from `idf.py menuconfig`; the port is
+`I2C_NUM_0` and the address is `AGS10_I2CADDR_DEFAULT` as compiled in.
 
 ## TVOC Interpretation
 
-| TVOC Level (ppb) | Air Quality | Description |
-|------------------|-------------|-------------|
-| 0-65             | Excellent   | No irritation or discomfort |
-| 65-220           | Good        | No irritation or discomfort |
-| 220-660          | Moderate    | Irritation and discomfort possible |
-| 660-2200         | Poor        | Irritation and discomfort expected |
-| 2200-5500        | Very Poor   | Irritation and discomfort, more serious health issues possible |
-| >5500            | Extremely Poor | More serious health issues possible |
+| TVOC (ppb) | Air quality | Description |
+| --- | --- | --- |
+| 0…65 | excellent | no irritation or discomfort |
+| 65…220 | good | no irritation or discomfort |
+| 220…660 | moderate | irritation and discomfort possible |
+| 660…2200 | poor | irritation and discomfort expected |
+| 2200…5500 | very poor | irritation and discomfort, more serious health issues possible |
+| >5500 | extremely poor | more serious health issues possible |
+
+The table is the one from the sensor documentation; it describes typical
+indoor air, not a measurement uncertainty.
 
 ## Important Notes
 
-- Allow 10-60 seconds warm-up time after power-on for accurate readings
-- Use zero-point calibration in clean air environment for best accuracy
-- Raw resistance values can help diagnose sensor condition
-- I2C address changes are persistent across power cycles
-- The sensor operates at a fixed 20 kHz I2C frequency
+- Let the sensor warm up for 10–60 s after power-on; the first readings drift.
+- Run the zero-point calibration in clean outdoor air, not in the room being
+  measured.
+- The raw resistance helps to tell a dirty or aged sensing element from a
+  genuinely high TVOC level.
+- The address change is persistent; a wrong address can only be recovered by
+  the same command through the old address, so keep a note of it.
+- The bus runs at 20 kHz. Do not raise the clock: the sensor does not answer
+  reliably above it.
+- The frames read from the sensor are not CRC-checked: the CRC is computed for
+  the commands only, so a corrupted reading is not detected.
 
 ## Thread Safety
 
-This driver is thread-safe when `CONFIG_ESP_IDF_LIB_ENABLE_LOCKING` is enabled.
+The driver takes the `i2cdev` device mutex around every transfer, so several
+tasks may share one descriptor. This requires locking to be enabled in
+`i2cdev`; with `CONFIG_I2CDEV_NOLOCK` (legacy driver only) the caller must
+serialise access itself.
 
 ## License
 
-Licensed under the BSD 3-Clause License. See [LICENSE](LICENSE) for details.
+MIT License, see [LICENSE](LICENSE).
 
 ## Author
 
-Copyright (c) 2024 xyzroe <i@xyzroe.cc>
-* [Issues](https://github.com/esp-idf-lib/ags10/issues)
-* [Discussions and questions](https://github.com/esp-idf-lib/core/discussions)
-* [Component page at the ESP Component Registry](https://components.espressif.com/components/esp-idf-lib/ags10)
-
-## Installation
-
-```sh
-idf.py add-dependency esp-idf-lib/ags10
-```
+Copyright (c) 2025 [xyzroe](https://github.com/xyzroe), original driver.
 
 ## Support
 
@@ -180,3 +182,9 @@ at [esp-idf-lib/core](https://github.com/esp-idf-lib/core).
 
 Please read [CONTRIBUTING.md](https://github.com/esp-idf-lib/core/blob/main/CONTRIBUTING.md)
 at [esp-idf-lib/core](https://github.com/esp-idf-lib/core).
+
+## Installation
+
+```sh
+idf.py add-dependency esp-idf-lib/ags10
+```
