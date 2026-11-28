@@ -121,7 +121,7 @@ esp_err_t ags10_read_resistance(i2c_dev_t *dev, uint32_t *resistance)
     }
 
     *resistance = ((uint32_t)buf[0] << 24) | ((uint32_t)buf[1] << 16) |
-                   ((uint32_t)buf[2] << 8) | (uint32_t)buf[3];
+                  ((uint32_t)buf[2] << 8) | (uint32_t)buf[3];
     return ESP_OK;
 }
 
