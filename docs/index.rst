@@ -17,7 +17,7 @@ Features
   or with the factory value.
 * Firmware version of the sensor.
 * Persistent I2C address change.
-* CRC8 (polynomial ``0x31``, init ``0xFF``) check on every frame.
+* CRC8 (polynomial ``0x31``, init ``0xFF``) on the commands sent to the sensor.
 * Thread-safe access through the ``i2cdev`` mutex.
 
 Hardware
@@ -72,12 +72,17 @@ Limitations
   the same command through the old address, so keep a note of the new one.
 * The zero point is the only calibration the sensor offers; the TVOC value is
   derived from it and from the current resistance.
+* The frames read from the sensor are not CRC-checked: the CRC is computed for
+  the commands only, so a corrupted reading is not detected.
 
 Example
 -------
 
 ``examples/example1`` reads TVOC in a loop, ``examples/example2`` also shows
-the resistance, the firmware version and both calibration commands. Both take
-the port, pins and address from ``idf.py menuconfig``.
+the resistance and the firmware version, then runs both calibrations by
+itself: the zero-point calibration after a few seconds and the factory reset
+after the tenth reading. Both examples take SDA and SCL from
+``idf.py menuconfig``; the port is ``I2C_NUM_0`` and the address is
+``AGS10_I2CADDR_DEFAULT`` as compiled in.
 
  .. doxygenfile:: ags10.h

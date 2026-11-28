@@ -25,7 +25,7 @@ It needs no calibration to start, only a short warm-up.
   or with the factory value.
 - Firmware version of the sensor.
 - Persistent I2C address change.
-- CRC8 (polynomial `0x31`, init `0xFF`) check on every frame.
+- CRC8 (polynomial `0x31`, init `0xFF`) on the commands sent to the sensor.
 - Thread-safe access through the `i2cdev` mutex.
 
 ## Supported Targets
@@ -118,10 +118,12 @@ Configuration:
 ## Examples
 
 - `example1` — read TVOC in a loop.
-- `example2` — read TVOC and resistance, show the version and run both
-  calibration commands from the console.
+- `example2` — read TVOC and resistance, show the version, then run both
+  calibrations on its own: the zero-point calibration after a few seconds and
+  the factory reset after the tenth reading.
 
-Both examples take the port, pins and address from `idf.py menuconfig`.
+Both examples take SDA and SCL from `idf.py menuconfig`; the port is
+`I2C_NUM_0` and the address is `AGS10_I2CADDR_DEFAULT` as compiled in.
 
 ## TVOC Interpretation
 
@@ -148,6 +150,8 @@ indoor air, not a measurement uncertainty.
   the same command through the old address, so keep a note of it.
 - The bus runs at 20 kHz. Do not raise the clock: the sensor does not answer
   reliably above it.
+- The frames read from the sensor are not CRC-checked: the CRC is computed for
+  the commands only, so a corrupted reading is not detected.
 
 ## Thread Safety
 
